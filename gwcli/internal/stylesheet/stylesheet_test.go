@@ -9,6 +9,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/gravwell/gravwell/v4/gwcli/bubbles/filegrabber"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/clilog"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/testsupport"
@@ -239,5 +240,24 @@ func TestSegmentedBorder_StyledTitle(t *testing.T) {
 	// the style must be reset before the closing corner
 	if !strings.HasSuffix(head, "\x1b[0m┐") {
 		t.Errorf("title styling was not reset before the border resumed: %q", head)
+	}
+}
+
+// Checks that the gwcli look applied to a filegrabber survives a reset of the filegrabber.
+func TestApplyToFilePicker(t *testing.T) {
+	prior := stylesheet.Cur
+	t.Cleanup(func() { stylesheet.Cur = prior })
+	stylesheet.Cur = stylesheet.Plain()
+	stylesheet.Cur.Pip = func() string { return "*" }
+
+	fg := filegrabber.New(true, false)
+	stylesheet.ApplyToFilePicker(&fg.Model)
+	fg.Reset()
+
+	if fg.Cursor != "*" {
+		t.Fatal("incorrect cursor.", testsupport.ExpectedActual("*", fg.Cursor))
+	}
+	if got := fg.Styles.EmptyDirectory.Value(); got != "Bummer. No Files Found." {
+		t.Fatal("incorrect empty directory text.", testsupport.ExpectedActual("Bummer. No Files Found.", got))
 	}
 }
