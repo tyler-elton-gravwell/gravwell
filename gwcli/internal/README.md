@@ -1,1 +1,1 @@
-An internal package in a non-library is somewhat nonsensical (as none of the code is intended to be imported by other code), so we are instead using it to denote meta packages used to support gwcli.
+The packages in `internal/` are all of gwcli except the bubbles in `../bubbles/`. Only gwcli can import them, so gwcli can change them freely.
