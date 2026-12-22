@@ -29,6 +29,7 @@ import (
 	"github.com/gravwell/gravwell/v4/gwcli/internal/state"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
 	ft "github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/flagtext"
+	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/phrases"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/scaffold"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/treeutils"
@@ -242,11 +243,17 @@ func (d *deleteModel[I]) SetArgs(_ *pflag.FlagSet, tokens []string, width, heigh
 
 	adjustedHeight := max(0, height-heightBuffer)
 	d.msl = multiselectlist.New(itms, width, adjustedHeight, multiselectlist.Options{})
+	hotkeys.ApplyToList(&d.msl.KeyMap)
+	hotkeys.ApplyToMultiSelectList(&d.msl.SelectKeyMap)
+	stylesheet.ApplyToMultiSelectList(&d.msl.SelectStyles)
 	d.msl.SetShowStatusBar(true)
 	d.msl.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 	d.msl.Title = "Delete " + d.itemPlural
 
 	// initialize confirmation with a single choice: "item selection"
+	d.confirm = confirmation.New()
+	hotkeys.ApplyToConfirmation(&d.confirm.KeyMap)
+	stylesheet.ApplyToConfirmation(&d.confirm.Styles)
 	d.confirm.Init([]string{"item selection"}, uint(width), uint(height))
 
 	return "", nil, nil

@@ -277,7 +277,9 @@ func (c *toggleAdminModel) Reset() error {
 
 	c.selectedUser = types.User{}
 
-	c.confirm = confirmation.Model{}
+	c.confirm = confirmation.New()
+	hotkeys.ApplyToConfirmation(&c.confirm.KeyMap)
+	stylesheet.ApplyToConfirmation(&c.confirm.Styles)
 
 	c.done = false
 	return nil

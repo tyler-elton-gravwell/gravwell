@@ -317,12 +317,16 @@ func NewMSLProvider(items []multiselectlist.SelectableItem[string], opts MSLOpti
 func (p *MSLProvider) Initialize(_ string, _ bool) {
 	p.msl = multiselectlist.New(p.BaseItems, 80, 60, p.Options.ListOptions)
 	hotkeys.ApplyToList(&p.msl.KeyMap)
+	hotkeys.ApplyToMultiSelectList(&p.msl.SelectKeyMap)
+	stylesheet.ApplyToMultiSelectList(&p.msl.SelectStyles)
 	p.numSelected = len(p.msl.GetSelectedItems())
 }
 
 func (p *MSLProvider) Reset() {
 	p.msl = multiselectlist.New(p.BaseItems, p.msl.Width(), p.msl.Height(), p.Options.ListOptions)
 	hotkeys.ApplyToList(&p.msl.KeyMap)
+	hotkeys.ApplyToMultiSelectList(&p.msl.SelectKeyMap)
+	stylesheet.ApplyToMultiSelectList(&p.msl.SelectStyles)
 	p.numSelected = len(p.msl.GetSelectedItems())
 	p.msl.Undone()
 	p.takeover = false

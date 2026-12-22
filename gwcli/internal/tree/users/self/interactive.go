@@ -291,6 +291,9 @@ func (c *searchGroupModel) SetArgs(_ *pflag.FlagSet, tokens []string, width, hei
 		itms = slices.Clip(itms)
 
 		c.m = multiselectlist.New(itms, width, height, multiselectlist.Options{})
+		hotkeys.ApplyToList(&c.m.KeyMap)
+		hotkeys.ApplyToMultiSelectList(&c.m.SelectKeyMap)
+		stylesheet.ApplyToMultiSelectList(&c.m.SelectStyles)
 		c.m.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 		c.m.StatusMessageOnSelect = true
 		c.m.Title = "Select default search groups (↲ with none selected to clear)"

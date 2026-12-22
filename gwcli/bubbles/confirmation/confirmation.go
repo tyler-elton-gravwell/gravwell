@@ -10,13 +10,53 @@
 package confirmation
 
 import (
+	"github.com/charmbracelet/bubbles/key"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
-	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
 )
 
+// KeyMap defines the keys that move between and press the buttons.
+type KeyMap struct {
+	Up    key.Binding
+	Down  key.Binding
+	Left  key.Binding
+	Right key.Binding
+	Press key.Binding
+	// Cancel is shown in the view. The parent model must handle it.
+	Cancel key.Binding
+}
+
+// DefaultKeyMap returns the arrow keys, enter or space to press, and esc to cancel.
+func DefaultKeyMap() KeyMap {
+	return KeyMap{
+		Up:     key.NewBinding(key.WithKeys("up"), key.WithHelp("↑", "up")),
+		Down:   key.NewBinding(key.WithKeys("down"), key.WithHelp("↓", "down")),
+		Left:   key.NewBinding(key.WithKeys("left"), key.WithHelp("←", "left")),
+		Right:  key.NewBinding(key.WithKeys("right"), key.WithHelp("→", "right")),
+		Press:  key.NewBinding(key.WithKeys("enter", " "), key.WithHelp("enter", "press")),
+		Cancel: key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "cancel")),
+	}
+}
+
+// Styles defines the look of the buttons.
+type Styles struct {
+	// Pip is the rendered cursor placed left of the selected button.
+	Pip    string
+	Button lipgloss.Style
+}
+
+// DefaultStyles returns uncolored styles.
+func DefaultStyles() Styles {
+	return Styles{
+		Pip:    ">",
+		Button: lipgloss.NewStyle().Border(lipgloss.RoundedBorder()),
+	}
+}
+
 type Model struct {
+	KeyMap KeyMap
+	Styles Styles
+
 	choices        []string
 	choicesCursor  uint
 	submitSelected bool
@@ -28,6 +68,12 @@ type Model struct {
 	// HeaderLines are sentences displayed over the actual selection modal, as a header.
 	// On view, they will be joined via \n.
 	HeaderLines []string
+}
+
+// New returns a Model with the default keys and styles.
+// Call Init before use.
+func New() Model {
+	return Model{KeyMap: DefaultKeyMap(), Styles: DefaultStyles()}
 }
 
 // Init populates and initializes the Model.
@@ -51,16 +97,21 @@ func (m Model) Update(msg tea.Msg) (_ Model, _ tea.Cmd, done, submit bool, choic
 		m.height = uint(wsm.Height)
 	}
 
+	keyMsg, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return m, nil, false, m.submitSelected, m.choicesCursor
+	}
+
 	switch {
-	case hotkeys.Match(msg, hotkeys.CursorDown):
+	case key.Matches(keyMsg, m.KeyMap.Down):
 		m.next()
-	case hotkeys.Match(msg, hotkeys.CursorUp):
+	case key.Matches(keyMsg, m.KeyMap.Up):
 		m.prev()
-	case hotkeys.Match(msg, hotkeys.CursorRight):
+	case key.Matches(keyMsg, m.KeyMap.Right):
 		m.right()
-	case hotkeys.Match(msg, hotkeys.CursorLeft):
+	case key.Matches(keyMsg, m.KeyMap.Left):
 		m.left()
-	case hotkeys.ButtonPressed(msg):
+	case key.Matches(keyMsg, m.KeyMap.Press):
 		return m, nil, true, m.submitSelected, m.choicesCursor
 	}
 	return m, nil, false, m.submitSelected, m.choicesCursor
@@ -129,19 +180,19 @@ func (m Model) View() string {
 	// generate each button
 	var submitBtnPip = " "
 	if m.submitSelected {
-		submitBtnPip = stylesheet.Cur.Pip()
+		submitBtnPip = m.Styles.Pip
 	}
 	var (
-		submitBtn  = lipgloss.JoinHorizontal(lipgloss.Center, submitBtnPip, stylesheet.Button("submit"))
+		submitBtn  = lipgloss.JoinHorizontal(lipgloss.Center, submitBtnPip, m.Styles.Button.Render("submit"))
 		choiceBtns = make([]string, len(m.choices))
 	)
 
 	for i, choice := range m.choices {
 		var pip = " "
 		if !m.submitSelected && m.choicesCursor == uint(i) {
-			pip = stylesheet.Cur.Pip()
+			pip = m.Styles.Pip
 		}
-		choiceBtns[i] = lipgloss.JoinHorizontal(lipgloss.Center, pip, stylesheet.Button(choice))
+		choiceBtns[i] = lipgloss.JoinHorizontal(lipgloss.Center, pip, m.Styles.Button.Render(choice))
 	}
 
 	// compose choice buttons
@@ -154,5 +205,5 @@ func (m Model) View() string {
 	// join submit, "or", and choices
 	body := lipgloss.JoinHorizontal(lipgloss.Center, submitBtn, "or", right)
 	// compose header lines above selections and cancel line below
-	return lipgloss.JoinVertical(lipgloss.Center, append(m.HeaderLines, "", body, "Press "+hotkeys.SoftQuit.Keys()[0]+" to cancel")...)
+	return lipgloss.JoinVertical(lipgloss.Center, append(m.HeaderLines, "", body, "Press "+m.KeyMap.Cancel.Help().Key+" to cancel")...)
 }

@@ -9,6 +9,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/gravwell/gravwell/v4/gwcli/bubbles/confirmation"
+	"github.com/gravwell/gravwell/v4/gwcli/bubbles/multiselectlist"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/action"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/clilog"
 	"github.com/spf13/cobra"
@@ -61,12 +63,31 @@ func box(val bool, leftBoundary, rightBoundary rune) string {
 // Button returns the text stylized as a selectable button.
 // Leaves a cell on the left for the pip (which is drawn if pip is set).
 func Button(text string) string {
-	btn := lipgloss.NewStyle().
+	return buttonStyle().Render(text)
+}
+
+func buttonStyle() lipgloss.Style {
+	return lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		BorderForeground(Cur.SecondaryText.GetForeground()).
-		Foreground(Cur.PrimaryText.GetForeground()).
-		Render(text)
-	return btn
+		Foreground(Cur.PrimaryText.GetForeground())
+}
+
+// ApplyToConfirmation applies the current stylesheet to the given confirmation styles.
+func ApplyToConfirmation(s *confirmation.Styles) {
+	if s == nil {
+		return
+	}
+	s.Pip = Cur.Pip()
+	s.Button = buttonStyle()
+}
+
+// ApplyToMultiSelectList applies the current stylesheet to the given multiselectlist styles.
+func ApplyToMultiSelectList(s *multiselectlist.Styles) {
+	if s == nil {
+		return
+	}
+	s.Hint = Cur.DisabledText
 }
 
 var minSubmitButtonWidth = Cur.ComposableSty.ComplimentaryBorder.GetBorderLeftSize() + Cur.ComposableSty.ComplimentaryBorder.GetBorderRightSize() +

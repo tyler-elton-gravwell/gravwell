@@ -14,12 +14,15 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/gravwell/gravwell/v4/gwcli/bubbles/multiselectlist"
-	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
+
 	"github.com/gravwell/gravwell/v4/gwcli/internal/testsupport"
 )
+
+var keys = multiselectlist.DefaultKeyMap()
 
 type testItem struct {
 	title       string
@@ -149,17 +152,17 @@ func TestModel(t *testing.T) {
                                                           
                                                           
                                                           
-  ↑ cursor up • ↓ cursor down • \ filter • shift+← clear filter • ↹ accept • ctrl+\ cancel filter • esc quit • ? more
-  space select • ↵ continue`)
+  ↑/k up • ↓/j down • / filter • q quit • ? more
+  space select • enter continue`)
 		if v := testsupport.LinesTrimSpace(msl.View()); v != want {
 			t.Fatal("incorrect view", testsupport.ExpectedActual(testsupport.Uncloak(want), testsupport.Uncloak(v)))
 		}
 	})
 	t.Run("toggle first and last items", func(t *testing.T) {
-		msl, _ = msl.Update(testsupport.SendHotkey(hotkeys.Select)) // toggle first
+		msl, _ = msl.Update(testsupport.SendHotkey(keys.Select)) // toggle first
 		// Reminder: lists do not natively support wrapping!
 		msl.CursorDown()
-		msl, _ = msl.Update(testsupport.SendHotkey(hotkeys.CursorDown)) // should have the same result as .CursorDown()
+		msl, _ = msl.Update(testsupport.SendHotkey(msl.KeyMap.CursorDown)) // should have the same result as .CursorDown()
 		msl.CursorDown()
 		msl.ToggleCurrentItem() // toggle last
 		want := testsupport.LinesTrimSpace(`   List                                                   
@@ -181,8 +184,8 @@ func TestModel(t *testing.T) {
                                                           
                                                           
                                                           
-  ↑ cursor up • ↓ cursor down • \ filter • shift+← clear filter • ↹ accept • ctrl+\ cancel filter • esc quit • ? more
-  space select • ↵ continue`)
+  ↑/k up • ↓/j down • / filter • q quit • ? more
+  space select • enter continue`)
 		if v := testsupport.LinesTrimSpace(msl.View()); v != want {
 			t.Fatal("incorrect view", testsupport.ExpectedActual(testsupport.Uncloak(want), testsupport.Uncloak(v)))
 		}
@@ -191,7 +194,7 @@ func TestModel(t *testing.T) {
 		t.Error("incorrect number of items selected.", testsupport.ExpectedActual(2, numSel))
 	}
 	t.Run("done", func(t *testing.T) {
-		msl, _ = msl.Update(testsupport.SendHotkey(hotkeys.Invoke))
+		msl, _ = msl.Update(testsupport.SendHotkey(keys.Invoke))
 		want := testsupport.LinesTrimSpace(`   List                                                   
                                                           
   4 items                                                 
@@ -211,8 +214,8 @@ func TestModel(t *testing.T) {
                                                           
                                                           
                                                           
-  ↑ cursor up • ↓ cursor down • \ filter • shift+← clear filter • ↹ accept • ctrl+\ cancel filter • esc quit • ? more
-  space select • ↵ continue`)
+  ↑/k up • ↓/j down • / filter • q quit • ? more
+  space select • enter continue`)
 		if v := testsupport.LinesTrimSpace(msl.View()); v != want {
 			t.Error("incorrect view", testsupport.ExpectedActual(testsupport.Uncloak(want), testsupport.Uncloak(v)))
 		}
@@ -238,7 +241,7 @@ func TestFiltering(t *testing.T) {
 	// type a filter that contains the select key
 	msl, _ = msl.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
 	space := tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}}
-	if !hotkeys.Match(space, hotkeys.Select) {
+	if !key.Matches(space, keys.Select) {
 		t.Fatal("space is no longer the select hotkey; this test must be updated")
 	}
 	msl, _ = msl.Update(space)
@@ -252,7 +255,7 @@ func TestFiltering(t *testing.T) {
 	}
 
 	// invoke should not complete the list while filtering
-	msl, _ = msl.Update(testsupport.SendHotkey(hotkeys.Invoke))
+	msl, _ = msl.Update(testsupport.SendHotkey(keys.Invoke))
 	if msl.Done() {
 		t.Error("invoke marked the list as done while filtering")
 	}
@@ -263,7 +266,7 @@ func TestFiltering(t *testing.T) {
 	}
 
 	// with the filter accepted, select should toggle again
-	msl, _ = msl.Update(testsupport.SendHotkey(hotkeys.Select))
+	msl, _ = msl.Update(testsupport.SendHotkey(keys.Select))
 	if sel := msl.GetSelectedItems(); len(sel) != 1 {
 		t.Error("select key did not toggle an item after filtering.", testsupport.ExpectedActual(1, len(sel)))
 	}
