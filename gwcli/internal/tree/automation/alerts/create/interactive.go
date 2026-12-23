@@ -14,6 +14,7 @@ import (
 	"github.com/gravwell/gravwell/v4/gwcli/internal/clilog"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/connection"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
+	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/phrases"
 	"github.com/gravwell/gravwell/v4/ingest/log"
 	"github.com/spf13/pflag"
@@ -210,7 +211,9 @@ func (c *createModel) Reset() error {
 	c.dispatchersModel = multiselectlist.Model[string]{}
 	c.consumersModel = multiselectlist.Model[string]{}
 	c.metadata.Reset()
-	c.confirmation = confirmation.Model{}
+	c.confirmation = confirmation.New()
+	hotkeys.ApplyToConfirmation(&c.confirmation.KeyMap)
+	stylesheet.ApplyToConfirmation(&c.confirmation.Styles)
 	return nil
 }
 
@@ -254,6 +257,9 @@ func (c *createModel) SetArgs(_ *pflag.FlagSet, tokens []string, width, height i
 		}
 
 		c.dispatchersModel = multiselectlist.New(dispatchers, width, height-int(mslHeighBuffer), multiselectlist.Options{})
+		hotkeys.ApplyToList(&c.dispatchersModel.KeyMap)
+		hotkeys.ApplyToMultiSelectList(&c.dispatchersModel.SelectKeyMap)
+		stylesheet.ApplyToMultiSelectList(&c.dispatchersModel.SelectStyles)
 		c.dispatchersModel.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 		c.dispatchersModel.StatusMessageOnSelect = true
 		c.dispatchersModel.Title = "Select Dispatchers"
@@ -272,6 +278,9 @@ func (c *createModel) SetArgs(_ *pflag.FlagSet, tokens []string, width, height i
 			i += 1
 		}
 		c.consumersModel = multiselectlist.New(consumers, width, height-int(mslHeighBuffer), multiselectlist.Options{})
+		hotkeys.ApplyToList(&c.consumersModel.KeyMap)
+		hotkeys.ApplyToMultiSelectList(&c.consumersModel.SelectKeyMap)
+		stylesheet.ApplyToMultiSelectList(&c.consumersModel.SelectStyles)
 		c.consumersModel.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 		c.consumersModel.StatusMessageOnSelect = true
 		c.consumersModel.Title = "Select Consumers"

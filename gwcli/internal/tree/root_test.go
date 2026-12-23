@@ -12,14 +12,18 @@ import (
 	"maps"
 	"os"
 	"path"
+	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/clilog"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/state"
+	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
 	ft "github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/flagtext"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/tree"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/cfgdir"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/uniques"
+	"github.com/muesli/termenv"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"github.com/stretchr/testify/assert"
@@ -358,6 +362,74 @@ func Test_isNoInteractive(t *testing.T) {
 			// restore immediately so test output is not swallowed
 			os.Stdin, os.Stdout = origStdin, origStdout
 			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
+// Building the tree copies styles into help text and models,
+// so the stylesheet must be selected before the tree is built.
+//
+// Uses --help because its text is composed at build time and it exits prior to login.
+func TestExecute_noColor(t *testing.T) {
+	require.NoError(t, clilog.Init(path.Join(t.TempDir(), t.Name()+".log"), "DEBUG"))
+
+	// color is always disabled outside of a terminal, which would mask a broken flag
+	tty, err := openPTY(t)
+	if err != nil {
+		t.Skip("failed to allocate a pty: ", err)
+	}
+
+	// force lipgloss to emit color, regardless of where the tests are running
+	origProfile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.TrueColor)
+	t.Cleanup(func() { lipgloss.SetColorProfile(origProfile) })
+
+	tests := []struct {
+		name      string
+		args      []string
+		noColor   bool // set $NO_COLOR
+		wantColor bool
+	}{
+		{name: "default", args: []string{"--help"}, wantColor: true},
+		{name: "--no-color", args: []string{"--no-color", "--help"}},
+		{name: "--no-color after -h", args: []string{"-h", "--no-color"}},
+		{name: "--no-color after an action's local flags",
+			args: []string{"macros", "create", "--name", "x", "--no-color", "--help"}},
+		{name: "--no-color=false", args: []string{"--no-color=false", "--help"}, wantColor: true},
+		{name: "-x", args: []string{"-x", "--help"}},
+		{name: "x within a flag's value", args: []string{"-uxavier", "--help"}, wantColor: true},
+		{name: "NO_COLOR", args: []string{"--help"}, noColor: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			// t.Setenv first so the original values (if any) are restored after an Unsetenv.
+			t.Setenv(cfgdir.EnvNoInteractive, "")
+			require.NoError(t, os.Unsetenv(cfgdir.EnvNoInteractive))
+			t.Setenv("NO_COLOR", "1")
+			if !tt.noColor {
+				require.NoError(t, os.Unsetenv("NO_COLOR"))
+			}
+
+			// start from the state of a fresh process
+			origCur, origNoColor, origInteractive := stylesheet.Cur, stylesheet.NoColor, state.Interactive()
+			origStdin, origStdout := os.Stdin, os.Stdout
+			t.Cleanup(func() {
+				stylesheet.Cur, stylesheet.NoColor = origCur, origNoColor
+				state.SetInteractive(origInteractive)
+				os.Stdin, os.Stdout = origStdin, origStdout
+			})
+			stylesheet.Cur, stylesheet.NoColor = stylesheet.Classic(), false
+			os.Stdin, os.Stdout = tty, tty
+
+			var out strings.Builder
+			code := tree.Execute(tt.args, tree.ExecuteOptions{Stdout: &out, Stderr: &out})
+
+			// restore immediately so test output is not swallowed
+			os.Stdin, os.Stdout = origStdin, origStdout
+			require.Zero(t, code, out.String())
+			require.Contains(t, out.String(), "Synopsis")
+			assert.Equal(t, tt.wantColor, strings.Contains(out.String(), "\x1b["), "output: %q", out.String())
+			assert.Equal(t, !tt.wantColor, stylesheet.NoColor)
 		})
 	}
 }

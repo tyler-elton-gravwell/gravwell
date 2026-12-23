@@ -231,6 +231,9 @@ func (m *selectModel[ID_t]) SetArgs(_ *pflag.FlagSet, args []string, width, heig
 		m.l = stylesheet.NewList(wrapped, width, height, m.singular, english.PluralWord(len(itms), m.singular, ""))
 	} else {
 		m.msl = multiselectlist.Model[ID_t](multiselectlist.New(itms, width, height, multiselectlist.Options{}))
+		hotkeys.ApplyToList(&m.msl.KeyMap)
+		hotkeys.ApplyToMultiSelectList(&m.msl.SelectKeyMap)
+		stylesheet.ApplyToMultiSelectList(&m.msl.SelectStyles)
 	}
 
 	return "", nil, nil

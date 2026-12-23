@@ -12,6 +12,7 @@
 package hotkeys
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/charmbracelet/bubbles/help"
@@ -19,6 +20,8 @@ import (
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/gravwell/gravwell/v4/gwcli/bubbles/confirmation"
+	"github.com/gravwell/gravwell/v4/gwcli/bubbles/multiselectlist"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/sigils"
 )
 
@@ -94,6 +97,33 @@ func ApplyToList(km *list.KeyMap) {
 	km.CancelWhileFiltering = CancelWhileFiltering
 	km.AcceptWhileFiltering = AcceptWhileFiltering
 	km.ClearFilter = ClearFilter
+}
+
+// ApplyToConfirmation applies hotkey bindings to the given confirmation keymap.
+// Both Invoke and Select press a button.
+func ApplyToConfirmation(km *confirmation.KeyMap) {
+	if km == nil {
+		return
+	}
+	km.Up = CursorUp
+	km.Down = CursorDown
+	km.Left = CursorLeft
+	km.Right = CursorRight
+	km.Press = key.NewBinding(
+		key.WithKeys(slices.Concat(Invoke.Keys(), Select.Keys())...),
+		key.WithHelp(Invoke.Help().Key, Invoke.Help().Desc),
+	)
+	km.Cancel = SoftQuit
+}
+
+// ApplyToMultiSelectList applies hotkey bindings to the given multiselectlist keymap.
+// It does not change the keymap of the embedded list; use ApplyToList for that.
+func ApplyToMultiSelectList(km *multiselectlist.KeyMap) {
+	if km == nil {
+		return
+	}
+	km.Select = Select
+	km.Invoke = Invoke
 }
 
 // A Model is the standard set of keybindings with help prepared.

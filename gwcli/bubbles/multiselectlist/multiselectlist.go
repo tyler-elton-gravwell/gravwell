@@ -12,11 +12,7 @@
 //
 // - Allow users to pass in a delegate.
 //
-// - Enable overriding of enter and space as the interaction keys.
-//
 // - Properly display keys, rather than just attaching Enter and Space below View.
-//
-// - Do not import our stylesheet.
 package multiselectlist
 
 import (
@@ -24,11 +20,38 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
-	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
+	"github.com/charmbracelet/lipgloss"
 )
+
+// KeyMap defines the keys that multiselectlist adds to the list keys.
+type KeyMap struct {
+	// Select toggles the item under the cursor.
+	Select key.Binding
+	// Invoke marks the list as done.
+	Invoke key.Binding
+}
+
+// DefaultKeyMap returns space to select and enter to invoke.
+func DefaultKeyMap() KeyMap {
+	return KeyMap{
+		Select: key.NewBinding(key.WithKeys(" "), key.WithHelp("space", "select")),
+		Invoke: key.NewBinding(key.WithKeys("enter"), key.WithHelp("enter", "continue")),
+	}
+}
+
+// Styles defines the look that multiselectlist adds to the list styles.
+type Styles struct {
+	// Hint is the line below the list that names the select and invoke keys.
+	Hint lipgloss.Style
+}
+
+// DefaultStyles returns uncolored styles.
+func DefaultStyles() Styles {
+	return Styles{Hint: lipgloss.NewStyle().Faint(true)}
+}
 
 // Model bolts additional functionality onto the list bubble such that multiple items can be selected.
 type Model[ID_t comparable] struct {
@@ -38,6 +61,10 @@ type Model[ID_t comparable] struct {
 
 	// if set, Update will batch an extra tea.Cmd with a status message stating that the item was selected.
 	StatusMessageOnSelect bool
+
+	// SelectKeyMap and SelectStyles are separate from the KeyMap and Styles of the embedded list.
+	SelectKeyMap KeyMap
+	SelectStyles Styles
 }
 
 // New returns a Multi-Select enabled list with the default delegate used by list.
@@ -45,13 +72,11 @@ func New[ID_t comparable](items []SelectableItem[ID_t], width, height int, opts 
 	dd := NewDefaultDelegate[ID_t](opts.ShowSelectStateFunc)
 	dd.ShowDescription = !opts.HideDescription
 
-	msl := Model[ID_t]{
-		Model: list.New(wrapItems(items), dd, width, height),
+	return Model[ID_t]{
+		Model:        list.New(wrapItems(items), dd, width, height),
+		SelectKeyMap: DefaultKeyMap(),
+		SelectStyles: DefaultStyles(),
 	}
-
-	hotkeys.ApplyToList(&msl.KeyMap)
-
-	return msl
 }
 
 func wrapItems[ID_t comparable](bareItems []SelectableItem[ID_t]) []list.Item {
@@ -73,10 +98,10 @@ func (msl Model[ID_t]) Update(msg tea.Msg) (Model[ID_t], tea.Cmd) {
 	// handle special inputs, unless the user is typing into the filter
 	if msl.FilterState() != list.Filtering {
 		switch {
-		case hotkeys.Match(msg, hotkeys.Select):
+		case isKey(msg, msl.SelectKeyMap.Select):
 			cmd := msl.ToggleCurrentItem()
 			return msl, cmd
-		case hotkeys.Match(msg, hotkeys.Invoke):
+		case isKey(msg, msl.SelectKeyMap.Invoke):
 			msl.done = true
 			return msl, nil
 		}
@@ -88,10 +113,14 @@ func (msl Model[ID_t]) Update(msg tea.Msg) (Model[ID_t], tea.Cmd) {
 }
 
 func (msl Model[ID_t]) View() string {
-	// Built from hotkeys rather than hardcoded so this stays in sync with the shared legend
-	// (ex: create.go's form footer) instead of drifting to a different enter glyph (↲ vs ↵).
-	return msl.Model.View() + "\n  " + stylesheet.Cur.DisabledText.Render(
-		hotkeys.Select.Help().Key+" "+hotkeys.Select.Help().Desc+" • "+hotkeys.Invoke.Help().Key+" continue")
+	sel, inv := msl.SelectKeyMap.Select.Help(), msl.SelectKeyMap.Invoke.Help()
+	return msl.Model.View() + "\n  " + msl.SelectStyles.Hint.Render(
+		sel.Key+" "+sel.Desc+" • "+inv.Key+" continue")
+}
+
+func isKey(msg tea.Msg, b key.Binding) bool {
+	keyMsg, ok := msg.(tea.KeyMsg)
+	return ok && key.Matches(keyMsg, b)
 }
 
 // CursorItem returns the item at the current cursor.

@@ -28,6 +28,7 @@ import (
 	"github.com/gravwell/gravwell/v4/gwcli/internal/mother"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/state"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet"
+	"github.com/gravwell/gravwell/v4/gwcli/internal/stylesheet/hotkeys"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/scaffold"
 	"github.com/gravwell/gravwell/v4/gwcli/internal/utilities/treeutils"
 	"github.com/gravwell/gravwell/v4/ingest/log"
@@ -162,7 +163,7 @@ func changeMembership(add bool, uids, gids []int32) (results []scaffold.Result, 
 
 func newMembershipChangesInteractive(add bool) *membershipChanges {
 	m := &membershipChanges{
-		confirm: confirmation.Model{},
+		confirm: confirmation.New(),
 		add:     add,
 	}
 	m.Reset()
@@ -227,6 +228,9 @@ func (m *membershipChanges) SetArgs(parentFS *pflag.FlagSet, tokens []string, wi
 		}
 	}
 	m.users = multiselectlist.New(userItems, width, max(0, height-heightBuffer), multiselectlist.Options{})
+	hotkeys.ApplyToList(&m.users.KeyMap)
+	hotkeys.ApplyToMultiSelectList(&m.users.SelectKeyMap)
+	stylesheet.ApplyToMultiSelectList(&m.users.SelectStyles)
 	m.users.SetShowStatusBar(true) // TODO set status message styling
 	m.users.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 	m.users.Title = "Users"
@@ -248,6 +252,9 @@ func (m *membershipChanges) SetArgs(parentFS *pflag.FlagSet, tokens []string, wi
 		}
 	}
 	m.groups = multiselectlist.New(groupItems, width, max(0, height-heightBuffer), multiselectlist.Options{})
+	hotkeys.ApplyToList(&m.groups.KeyMap)
+	hotkeys.ApplyToMultiSelectList(&m.groups.SelectKeyMap)
+	stylesheet.ApplyToMultiSelectList(&m.groups.SelectStyles)
 	m.groups.SetShowStatusBar(true) // TODO set status message styling
 	m.groups.StatusMessageLifetime = stylesheet.StatusMessageLifetime
 	m.groups.Title = "Groups"
@@ -373,7 +380,9 @@ func (m *membershipChanges) Reset() error {
 	m.selectedUIDs = nil
 	m.selectedGIDs = nil
 
-	m.confirm = confirmation.Model{}
+	m.confirm = confirmation.New()
+	hotkeys.ApplyToConfirmation(&m.confirm.KeyMap)
+	stylesheet.ApplyToConfirmation(&m.confirm.Styles)
 
 	// don't touch add!
 
