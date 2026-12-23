@@ -351,14 +351,16 @@ func Execute(args []string, opts ...ExecuteOptions) int {
 		options = opts[0]
 	}
 
+if args == nil {
+		args = os.Args[1:]
+	}
 	// spool up the logger
-	if args == nil {
-		clilog.InitializeFromArgs(os.Args)
-	} else {
-		clilog.InitializeFromArgs(args)
+			clilog.InitializeFromArgs(args)
+
 	}
 
 	rootCmd := newRoot()
+rootCmd.SetArgs(args)
 
 	// if we are testing, wire up outputs
 	if options.Stdout != nil {
@@ -366,12 +368,6 @@ func Execute(args []string, opts ...ExecuteOptions) int {
 	}
 	if options.Stderr != nil {
 		rootCmd.SetErr(options.Stderr)
-	}
-
-	// if args were given (ex: we are in testing mode)
-	// use those instead of os.Args
-	if args != nil {
-		rootCmd.SetArgs(args)
 	}
 
 	err := rootCmd.Execute()
