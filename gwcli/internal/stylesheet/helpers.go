@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/charmbracelet/bubbles/filepicker"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
@@ -80,6 +81,31 @@ func ApplyToConfirmation(s *confirmation.Styles) {
 	}
 	s.Pip = Cur.Pip()
 	s.Button = buttonStyle()
+}
+
+// ApplyToFilePicker applies the current stylesheet to the given filepicker, including its cursor.
+func ApplyToFilePicker(fp *filepicker.Model) {
+	if fp == nil {
+		return
+	}
+	const (
+		fileSizeWidth = 7
+		paddingLeft   = 2
+	)
+	fp.Styles = filepicker.Styles{
+		DisabledCursor:   Cur.DisabledText,
+		Cursor:           Cur.PrimaryText,
+		Symlink:          Cur.SecondaryText.Italic(true),
+		Directory:        Cur.SecondaryText,
+		File:             lipgloss.NewStyle(),
+		DisabledFile:     Cur.DisabledText,
+		DisabledSelected: Cur.DisabledText,
+		Permission:       Cur.PrimaryText.Faint(true),
+		Selected:         Cur.ExampleText.Bold(true),
+		FileSize:         Cur.PrimaryText.Faint(true).Width(fileSizeWidth).Align(lipgloss.Right),
+		EmptyDirectory:   Cur.DisabledText.PaddingLeft(paddingLeft).SetString("Bummer. No Files Found."),
+	}
+	fp.Cursor = Cur.Pip()
 }
 
 // ApplyToMultiSelectList applies the current stylesheet to the given multiselectlist styles.

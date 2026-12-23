@@ -1,3 +1,3 @@
-Each package in here is a (mostly) free-standing bubble that does not necessarily need to be coupled to gwcli and may be useful in other projects.
+Each package in here is a free-standing bubble that other projects can use. No bubble imports another gwcli package.
 
-Some bubbles may still rely on some gwcli imports and/or singletons; the eventual goal is to fully decouple these bubbles from gwcli.
+Each bubble has neutral default keys and styles. gwcli applies its own look with the helpers in `../internal/stylesheet` and `../internal/stylesheet/hotkeys`.

@@ -86,6 +86,7 @@ func Initial() *ingest {
 
 		mod: NewMod(),
 	}
+	stylesheet.ApplyToFilePicker(&i.fg.Model)
 	i.fg.DirAllowed = false
 	i.fg.FileAllowed = true
 	i.fg.ShowSize = true
