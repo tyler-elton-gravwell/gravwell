@@ -194,7 +194,7 @@ var (
 		typ:   types.Bool,
 	}
 	// NoColor is a global flag that disables color and stylization across the board.
-	// It is primarily handled by Mother, in ppre().
+	// It is primarily handled by tree.Execute, prior to building the command tree.
 	NoColor = simple{
 		name:  "no-color",
 		usage: "disables colourized output",

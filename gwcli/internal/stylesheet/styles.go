@@ -24,7 +24,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// NoColor is derived and set by Mother in ppre().
+// NoColor is derived and set by tree.Execute, prior to building the command tree.
 // If this is true, assume stylesheet.Cur has been set to its simplest, colorless form.
 // Can be read by other packages to tweak their output beyond what the stylesheet can do.
 var NoColor bool
