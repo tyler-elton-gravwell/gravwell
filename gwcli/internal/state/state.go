@@ -5,7 +5,8 @@ package state
 var interactive bool // is interactivity allowed?
 
 // SetInteractive set the global state of allowed interactivity.
-// It should only be called once, during command pre-run (ppre()).
+// It should only be called by the tree package:
+// provisionally at the start of Execute and definitively during command pre-run (ppre()).
 func SetInteractive(allowed bool) {
 	interactive = allowed
 }

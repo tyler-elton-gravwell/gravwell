@@ -96,16 +96,18 @@ func isNoInteractive(fs *pflag.FlagSet) (ni bool) {
 
 // global PersistentPreRunE.
 //
-// Before any command is executed, ppre checks for NOCOLOR,
-// ensures the logger is set up,
-// and attempts to log the user into the gravwell instance.
+// Before any command is executed,
+// ppre double-checks interactivity and attempts to log the user into the gravwell instance.
+//
+// NOTE: ppre double-checks interactivity to ensure Execute() did not set it overzealously.
+// However, ppre, cannot correct color as the tree has already been built by this point.
+// A misread -x needlessly disables color and placeholders for that run.
+// This case should be rare and the fix is a pain (rebuild the tree in ppre).
+// Come back to this if it becomes an issue.
 func ppre(cmd *cobra.Command, args []string) error {
+	// Execute already set this, but without knowledge of the action's local flags
+	// Set it again now that cobra has parsed the full set and we have more certainty of state.
 	state.SetInteractive(!isNoInteractive(cmd.Flags()))
-
-	if isNoColor(cmd.Flags()) {
-		stylesheet.Cur = stylesheet.Plain()
-		stylesheet.NoColor = true
-	}
 
 	// if this is the 'completion' command or any of its children, do not enforce login
 	if cmd.Name() == "completion" || (cmd.HasParent() && cmd.Parent().Name() == "completion") {
@@ -151,7 +153,31 @@ func ppre(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// helper function for ppre.
+// parseGlobalFlags parses the global flags out of the raw arguments.
+// It is intended to set global state required for tree-build.
+//
+// Action-local flags are unknown here, so their values can be mistaken for global flags
+// (ex: -nxavier reads as -x).
+//
+// ppre has the full set of flags and corrects interactivity (mostly). See ppre().
+func parseGlobalFlags(args []string) *pflag.FlagSet {
+	var cmd cobra.Command
+
+	// TODO this could be refactored to not require a whole cobra.Command, but is too big a change to make atm.
+	uniques.AttachPersistentFlags(&cmd)
+	fs := cmd.PersistentFlags()
+	fs.ParseErrorsWhitelist = pflag.ParseErrorsWhitelist{UnknownFlags: true}
+	fs.BoolP("help", "h", false, "") // undefined, -h would halt parsing
+
+	if err := fs.Parse(args); err != nil {
+		// cobra will hit the same error and report it to the user. For now, just warn
+		clilog.Writer.Warnf("failed to parse global flags: %v", err)
+	}
+	return fs
+}
+
+// helper function for Execute.
+// Expects state.Interactive() to have already been set
 //
 // Checks for --no-color, $env.NO_COLOR, and --no-interactive in that order.
 func isNoColor(fs *pflag.FlagSet) bool {
@@ -351,16 +377,24 @@ func Execute(args []string, opts ...ExecuteOptions) int {
 		options = opts[0]
 	}
 
-if args == nil {
+	if args == nil {
 		args = os.Args[1:]
 	}
 	// spool up the logger
-			clilog.InitializeFromArgs(args)
+	clilog.InitializeFromArgs(args)
 
+	// Set globals required for tree-build,
+	// as building the tree copies styles into help text and models.
+	// NOTE: DebugMode is currently handled in clilog.Init().
+	globals := parseGlobalFlags(args)
+	state.SetInteractive(!isNoInteractive(globals)) // cursory guess; ppre corrects it
+	if isNoColor(globals) {
+		stylesheet.Cur = stylesheet.Plain()
+		stylesheet.NoColor = true
 	}
 
 	rootCmd := newRoot()
-rootCmd.SetArgs(args)
+	rootCmd.SetArgs(args)
 
 	// if we are testing, wire up outputs
 	if options.Stdout != nil {
@@ -382,7 +416,8 @@ rootCmd.SetArgs(args)
 // newRoot assembles the full command tree (root, the global flags, and every nav and action),
 // returning root.
 // It does not execute anything and does not require a connection,
-// but clilog must be initialized first (some scaffolds log while building).
+// but clilog must be initialized first (some scaffolds log while building)
+// and the stylesheet must be selected first (see Execute).
 func newRoot() *cobra.Command {
 	const (
 		// usage
